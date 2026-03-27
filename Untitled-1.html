@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>iNSIGHTS AI | Neural Execution Engine v4.0</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-void: #000000;
+            --bg-panel: rgba(10, 10, 12, 0.85);
+            --bg-surface: #0a0a0c;
+            --border-dim: rgba(255, 255, 255, 0.08);
+            --accent-cyan: #00ffd5;
+            --accent-purple: #bd00ff;
+            --accent-gold: #ffd900;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0a8;
+            --text-muted: #5a5a62;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background-color: var(--bg-void);
+            color: var(--text-primary);
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg-void); }
+        ::-webkit-scrollbar-thumb { background: #333; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--accent-cyan); }
+
+        .glass-panel {
+            background: var(--bg-panel);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border-dim);
+            position: relative;
+        }
+        .glass-panel::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+        }
+
+        /* Scanlines */
+        .scanlines {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 9999;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.15) 50%);
+            background-size: 100% 4px; opacity: 0.2;
+        }
+
+        /* Canvas */
+        #neural-bg { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; opacity: 0.4; }
+
+        /* Navigation */
+        .nav-btn { transition: all 0.3s; }
+        .nav-btn.active { background: rgba(255,255,255,0.05); border-left: 2px solid var(--accent-cyan); }
+        
+        .view-section { display: none; animation: fadeIn 0.5s ease; }
+        .view-section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Inputs */
+        .input-core {
+            background: rgba(0,0,0,0.6);
+            border: 1px solid var(--border-dim);
+            padding: 14px;
+            color: white;
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 1rem;
+            width: 100%;
+            transition: all 0.3s;
+        }
+        .input-core:focus {
+            outline: none;
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 10px rgba(0, 255, 213, 0.1);
+        }
+
+        /* Buttons */
+        .btn-primary {
+            background: var(--accent-cyan);
+            color: #000;
+            font-weight: 700;
+            padding: 12px 24px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border: none;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-primary:hover { box-shadow: 0 0 20px var(--accent-cyan); transform: translateY(-2px); }
+
+        .btn-ghost {
+            background: transparent;
+            border: 1px solid var(--border-dim);
+            color: var(--text-secondary);
+            padding: 10px 20px;
+            cursor: pointer;
+        }
+        .btn-ghost:hover { border-color: white; color: white; }
+
+        /* Search Result Card Style */
+        .result-card {
+            background: rgba(20,20,25,0.8);
+            border: 1px solid rgba(255,255,255,0.1);
+            padding: 16px;
+            border-radius: 4px;
+            margin-bottom: 12px;
+            display: flex;
+            gap: 16px;
+            transition: 0.2s;
+            cursor: pointer;
+        }
+        .result-card:hover {
+            border-color: var(--accent-cyan);
+            background: rgba(0, 255, 213, 0.03);
+        }
+        .result-img { width: 60px; height: 60px; object-fit: cover; border-radius: 2px; background: #111; }
+        .result-title { color: var(--accent-cyan); font-weight: 600; font-size: 1.1rem; margin-bottom: 4px; }
+        .result-snippet { color: var(--text-muted); font-size: 0.85rem; line-height: 1.4; }
+
+        /* Loader */
+        .loader { width: 30px; height: 30px; border: 3px solid #333; border-top-color: var(--accent-cyan); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Kanban */
+        .kanban-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 20px; }
+        .kanban-col { background: rgba(0,0,0,0.3); border: 1px solid var(--border-dim); padding: 10px; border-radius: 4px; min-height: 200px; }
+        .kanban-card { background: #111; border: 1px solid #333; padding: 8px; margin-bottom: 8px; font-size: 0.8rem; border-radius: 2px; cursor: grab; }
+        .kanban-card:hover { border-color: var(--accent-cyan); }
+
+        /* Notification */
+        #notif-stack { position: fixed; top: 80px; right: 20px; width: 300px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+        .notif-toast { background: #111; border: 1px solid var(--border-dim); border-left: 3px solid var(--accent-cyan); padding: 12px; pointer-events: auto; transform: translateX(110%); transition: 0.3s; }
+        .notif-toast.show { transform: translateX(0); }
+    </style>
+</head>
+<body>
+    <div class="scanlines"></div>
+    <canvas id="neural-bg"></canvas>
+    <div id="notif-stack"></div>
+
+    <!-- Sidebar -->
+    <nav class="fixed left-0 top-0 h-screen w-56 bg-black/90 border-r border-[var(--border-dim)] z-50 flex flex-col">
+        <div class="p-6 border-b border-[var(--border-dim)]">
+            <h1 class="text-xl font-bold tracking-widest">iNSIGHTS</h1>
+            <p class="text-[10px] text-[var(--text-muted)] font-mono">NEURAL ENGINE v4.0</p>
+        </div>
+        <div class="flex-1 py-4 space-y-1 px-2">
+            <button onclick="navigateTo('dashboard')" class="nav-btn active w-full text-left px-4 py-2 text-sm text-[var(--text-secondary)] hover:text-white" data-view="dashboard">Command Center</button>
+            <button onclick="navigateTo('search')" class="nav-btn w-full text-left px-4 py-2 text-sm text-[var(--text-secondary)] hover:text-white" data-view="search">Deep Search</button>
+            <button onclick="navigateTo('hub')" class="nav-btn w-full text-left px-4 py-2 text-sm text-[var(--text-secondary)] hover:text-white" data-view="hub">Project HUB</button>
+            <button onclick="navigateTo('creatya')" class="nav-btn w-full text-left px-4 py-2 text-sm text-[var(--text-secondary)] hover:text-white" data-view="creatya">Creatya</button>
+            <button onclick="navigateTo('learning')" class="nav-btn w-full text-left px-4 py-2 text-sm text-[var(--text-secondary)] hover:text-white" data-view="learning">AI Buddy</button>
+        </div>
+        <div class="p-4 text-xs text-[var(--text-muted)] border-t border-[var(--border-dim)]">
+            <span class="w-2 h-2 rounded-full bg-[var(--accent-cyan)] inline-block mr-2 animate-pulse"></span>
+            System Online
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="ml-56 min-h-screen relative z-10">
+        
+        <!-- Header -->
+        <header class="sticky top-0 h-16 border-b border-[var(--border-dim)] bg-black/80 backdrop-blur flex items-center justify-end px-6 z-40">
+            <div class="flex items-center gap-2">
+                <div class="w-2 h-2 rounded-full bg-green-500"></div>
+                <span class="text-xs font-mono text-[var(--text-muted)]">CONNECTION_STABLE</span>
+            </div>
+        </header>
+
+        <!-- Dashboard -->
+        <section id="view-dashboard" class="view-section active p-8">
+            <div class="max-w-4xl mx-auto mt-16 text-center">
+                <p class="text-xs text-[var(--accent-cyan)] uppercase tracking-[0.3em] mb-4">Neural Interface Active</p>
+                <h1 class="text-5xl font-bold uppercase leading-tight mb-8">
+                    Search Less.<br>Solve More.
+                </h1>
+                
+                <div class="glass-panel p-8 mt-8">
+                    <label class="block text-xs text-[var(--text-muted)] uppercase mb-2 text-left">Initialize Workflow</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="main-idea-input" class="input-core flex-1" placeholder="Type any topic to start (e.g. 'Quantum Computing')">
+                        <button onclick="startPipeline()" class="btn-primary">Execute</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-4 mt-8 text-left">
+                    <div class="glass-panel p-4">
+                        <h3 class="text-xs text-[var(--accent-cyan)] uppercase mb-1">Step 1</h3>
+                        <p class="text-sm text-[var(--text-muted)]">Research & Data Gathering</p>
+                    </div>
+                    <div class="glass-panel p-4">
+                        <h3 class="text-xs text-[var(--accent-purple)] uppercase mb-1">Step 2</h3>
+                        <p class="text-sm text-[var(--text-muted)]">Project Structuring</p>
+                    </div>
+                    <div class="glass-panel p-4">
+                        <h3 class="text-xs text-[var(--accent-gold)] uppercase mb-1">Step 3</h3>
+                        <p class="text-sm text-[var(--text-muted)]">Content Generation</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Search Module -->
+        <section id="view-search" class="view-section p-8">
+            <div class="max-w-4xl mx-auto">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-xl font-bold uppercase text-[var(--accent-cyan)]">Deep Search</h2>
+                </div>
+                
+                <div class="flex gap-2 mb-6">
+                    <input type="text" id="search-input" class="input-core flex-1" placeholder="Search Wikipedia for anything..." onkeypress="if(event.key==='Enter') performSearch()">
+                    <button onclick="performSearch()" class="btn-primary">Search</button>
+                </div>
+
+                <div id="search-results">
+                    <!-- Results appear here -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Project HUB -->
+        <section id="view-hub" class="view-section p-8">
+            <div class="max-w-5xl mx-auto">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold uppercase">Project HUB</h2>
+                    <input type="text" id="new-task-input" class="input-core w-48 text-xs py-2" placeholder="+ Add Task">
+                </div>
+                <div id="kanban-container" class="kanban-board">
+                    <!-- Kanban Board -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Creatya -->
+        <section id="view-creatya" class="view-section p-8">
+            <div class="max-w-3xl mx-auto">
+                <h2 class="text-xl font-bold uppercase text-[var(--accent-gold)] mb-6">Creatya Engine</h2>
+                <div class="grid grid-cols-2 gap-6">
+                    <div class="glass-panel p-6">
+                        <label class="block text-xs text-[var(--text-muted)] mb-1">Topic</label>
+                        <input type="text" id="content-topic" class="input-core mb-4" placeholder="Enter topic">
+                        
+                        <label class="block text-xs text-[var(--text-muted)] mb-1">Platform</label>
+                        <select id="content-platform" class="input-core mb-4">
+                            <option>LinkedIn</option>
+                            <option>Instagram</option>
+                        </select>
+                        <button onclick="generateContent()" class="btn-primary w-full">Generate</button>
+                    </div>
+                    <div class="glass-panel p-6 bg-black/20">
+                        <div id="content-loader" class="hidden justify-center items-center h-full"><div class="loader"></div></div>
+                        <div id="content-output" class="text-sm text-[var(--text-secondary)]">
+                            Generated content will appear here...
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Learning / Chat -->
+        <section id="view-learning" class="view-section p-8">
+            <div class="max-w-3xl mx-auto">
+                <h2 class="text-xl font-bold uppercase mb-6">AI Buddy & Research</h2>
+                <div class="glass-panel h-96 flex flex-col">
+                    <div id="chat-history" class="flex-1 p-4 overflow-y-auto space-y-3">
+                        <div class="flex gap-2">
+                            <div class="w-8 h-8 rounded bg-cyan-500/20 flex items-center justify-center text-xs text-cyan-400">AI</div>
+                            <div class="bg-white/5 p-2 rounded text-sm">Hello. I can search Wikipedia for you. Just type "search [topic]".</div>
+                        </div>
+                    </div>
+                    <div class="p-4 border-t border-[var(--border-dim)]">
+                        <div class="flex gap-2">
+                            <input type="text" id="chat-input" class="input-core" placeholder="Type 'search' followed by topic..." onkeypress="if(event.key==='Enter') handleChat()">
+                            <button onclick="handleChat()" class="btn-primary">Send</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- SCRIPTS -->
+    <script>
+        // ==========================================
+        // 1. BACKGROUND VISUALS
+        // ==========================================
+        const canvas = document.getElementById('neural-bg');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+
+        function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+        function createParticles() {
+            particles = [];
+            const count = Math.floor((canvas.width * canvas.height) / 15000);
+            for(let i=0; i<count; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    vx: (Math.random() - 0.5) * 0.5,
+                    vy: (Math.random() - 0.5) * 0.5
+                });
+            }
+        }
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => {
+                p.x += p.vx; p.y += p.vy;
+                if(p.x < 0 || p.x > canvas.width) p.vx *= -1;
+                if(p.y < 0 || p.y > canvas.height) p.vy *= -1;
+                
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 1, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255,255,255,0.2)';
+                ctx.fill();
+            });
+            // Draw lines
+            particles.forEach((p1, i) => {
+                particles.slice(i+1).forEach(p2 => {
+                    const dist = Math.hypot(p1.x-p2.x, p1.y-p2.y);
+                    if(dist < 80) {
+                        ctx.beginPath();
+                        ctx.moveTo(p1.x, p1.y);
+                        ctx.lineTo(p2.x, p2.y);
+                        ctx.strokeStyle = `rgba(0, 255, 213, ${0.1 - dist/800})`;
+                        ctx.stroke();
+                    }
+                });
+            });
+            requestAnimationFrame(animate);
+        }
+        window.addEventListener('resize', resize);
+        resize();
+        createParticles();
+        animate();
+
+        // ==========================================
+        // 2. CORE SYSTEMS (NOTIFICATION & NAV)
+        // ==========================================
+        function notify(msg, type='info') {
+            const stack = document.getElementById('notif-stack');
+            const el = document.createElement('div');
+            el.className = 'notif-toast';
+            if(type === 'success') el.style.borderLeftColor = 'var(--accent-cyan)';
+            if(type === 'error') el.style.borderLeftColor = 'var(--accent-red)';
+            el.innerHTML = `<p class="text-xs">${msg}</p>`;
+            stack.appendChild(el);
+            setTimeout(() => el.classList.add('show'), 10);
+            setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, 3000);
+        }
+
+        function navigateTo(viewId) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById(`view-${viewId}`).classList.add('active');
+            
+            const activeBtn = document.querySelector(`.nav-btn[data-view="${viewId}"]`);
+            if(activeBtn) activeBtn.classList.add('active');
+        }
+
+        // ==========================================
+        // 3. SEARCH ENGINE (WIKIPEDIA LIVE)
+        // ==========================================
+        async function performSearch(query) {
+            if(!query) query = document.getElementById('search-input').value;
+            if(!query) return;
+            
+            const container = document.getElementById('search-results');
+            container.innerHTML = `<div class="flex justify-center p-10"><div class="loader"></div></div>`;
+            
+            const endpoint = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&origin=*&srlimit=6&srprop=snippet`;
+
+            try {
+                const resp = await fetch(endpoint);
+                const data = await resp.json();
+                
+                if(data.query && data.query.search.length > 0) {
+                    let html = `<p class="text-xs text-[var(--text-muted)] mb-4">Showing results for "${query}"</p>`;
+                    data.query.search.forEach(item => {
+                        const url = `https://en.wikipedia.org/wiki/${item.title.replace(/ /g, "_")}`;
+                        html += `
+                            <div class="result-card" onclick="window.open('${url}', '_blank')">
+                                <div class="flex-1">
+                                    <h3 class="result-title">${item.title}</h3>
+                                    <p class="result-snippet">${item.snippet}...</p>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    container.innerHTML = html;
+                    notify("Search complete", "success");
+                } else {
+                    container.innerHTML = `<p class="text-center text-[var(--text-muted)]">No results found.</p>`;
+                }
+            } catch (err) {
+                container.innerHTML = `<p class="text-center text-red-500">Network Error</p>`;
+            }
+        }
+
+        // ==========================================
+        // 4. WORKFLOW LOGIC
+        // ==========================================
+        
+        // Kanban State
+        let tasks = [
+            { id: 1, title: "Research Phase", status: "todo" },
+            { id: 2, title: "Data Collection", status: "todo" }
+        ];
+
+        function renderKanban() {
+            const container = document.getElementById('kanban-container');
+            const statuses = ['todo', 'progress', 'done'];
+            const colors = ['var(--text-secondary)', 'var(--accent-gold)', 'var(--accent-cyan)'];
+            
+            let html = '';
+            statuses.forEach((s, i) => {
+                html += `<div class="kanban-col">
+                    <h3 class="text-xs font-bold uppercase mb-3" style="color:${colors[i]}">${s.replace('_', ' ')}</h3>
+                    <div id="col-${s}">
+                        ${tasks.filter(t => t.status === s).map(t => `
+                            <div class="kanban-card">${t.title}</div>
+                        `).join('')}
+                    </div>
+                </div>`;
+            });
+            container.innerHTML = html;
+        }
+
+        // Main Pipeline
+        async function startPipeline() {
+            const idea = document.getElementById('main-idea-input').value;
+            if(!idea) { notify("Please enter an idea", "error"); return; }
+
+            notify("Workflow Initialized", "success");
+            
+            // Step 1: Search
+            navigateTo('search');
+            document.getElementById('search-input').value = idea;
+            await performSearch(idea);
+            
+            // Step 2: HUB
+            setTimeout(() => {
+                navigateTo('hub');
+                tasks.unshift({ id: Date.now(), title: idea, status: "todo" });
+                renderKanban();
+            }, 2000);
+        }
+
+        // Content Gen
+        async function generateContent() {
+            const topic = document.getElementById('content-topic').value;
+            const loader = document.getElementById('content-loader');
+            const output = document.getElementById('content-output');
+            
+            loader.classList.remove('hidden');
+            loader.classList.add('flex');
+            output.innerHTML = '';
+            
+            await new Promise(r => setTimeout(r, 1500));
+            
+            loader.classList.add('hidden');
+            output.innerHTML = `<p class="text-cyan-400 font-bold mb-2">Post for ${topic}</p><p>Exploring the future of ${topic}. It's fascinating how technology evolves! #Tech #AI</p>`;
+        }
+
+        // Chat Handler
+        async function handleChat() {
+            const input = document.getElementById('chat-input');
+            const box = document.getElementById('chat-history');
+            const text = input.value;
+            if(!text) return;
+
+            // User Msg
+            box.innerHTML += `<div class="flex gap-2 justify-end"><div class="bg-purple-500/20 p-2 rounded text-sm max-w-[70%]">${text}</div></div>`;
+            input.value = "";
+
+            // Check for Search Command
+            if(text.toLowerCase().startsWith("search ")) {
+                const query = text.replace("search ", "");
+                box.innerHTML += `<div class="flex gap-2"><div class="w-8 h-8 rounded bg-cyan-500/20 flex items-center justify-center text-xs text-cyan-400">AI</div><div class="bg-white/5 p-2 rounded text-sm">Searching Wikipedia for "${query}"...</div></div>`;
+                
+                // Perform Search
+                const endpoint = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&origin=*&srlimit=1`;
+                const resp = await fetch(endpoint);
+                const data = await resp.json();
+                
+                if(data.query.search.length > 0) {
+                    const item = data.query.search[0];
+                    const url = `https://en.wikipedia.org/wiki/${item.title.replace(/ /g, "_")}`;
+                    box.innerHTML += `<div class="flex gap-2"><div class="w-8 h-8 rounded bg-cyan-500/20 flex items-center justify-center text-xs text-cyan-400">AI</div><div class="bg-white/5 p-2 rounded text-sm">Found: <a href="${url}" target="_blank" class="text-cyan-400 underline">${item.title}</a><br><span class="text-xs text-gray-400">${item.snippet}</span></div></div>`;
+                } else {
+                    box.innerHTML += `<div class="flex gap-2"><div class="w-8 h-8 rounded bg-cyan-500/20 flex items-center justify-center text-xs text-cyan-400">AI</div><div class="bg-white/5 p-2 rounded text-sm">No results found.</div></div>`;
+                }
+            } else {
+                // Default Reply
+                setTimeout(() => {
+                    box.innerHTML += `<div class="flex gap-2"><div class="w-8 h-8 rounded bg-cyan-500/20 flex items-center justify-center text-xs text-cyan-400">AI</div><div class="bg-white/5 p-2 rounded text-sm">I am connected to Wikipedia. Type "search [topic]" to begin.</div></div>`;
+                }, 500);
+            }
+            box.scrollTop = box.scrollHeight;
+        }
+
+        // Init
+        renderKanban();
+    </script>
+</body>
+</html>
